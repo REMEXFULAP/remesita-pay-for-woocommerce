@@ -1,101 +1,105 @@
-# Remesita Pay for WooCommerce
+<div align="center">
 
-Plugin de pasarela de pago para WooCommerce que permite a tus clientes pagar de forma segura a través de Remesita.
+<img src="./assets/remesita-pay.png" alt="RemesitaPay for WooCommerce" height="56" />
 
-## Descripción
+# RemesitaPay for WooCommerce
 
-Remesita Pay for WooCommerce integra la plataforma de pagos Remesita en tu tienda WooCommerce, permitiendo a tus clientes realizar pagos de manera rápida y segura. Este plugin es ideal para negocios que desean ofrecer una alternativa de pago confiable y sencilla.
+**Accept payments in WooCommerce with Remesita Wallet, Zelle, SPEI, Bizum, SEPA/IBAN, USDT, Bitcoin & PayPal.**  
+Powered by the official `remexfulap/remesita-sdk` · WooCommerce HPOS & Checkout Blocks ready · Hardened HMAC + server-verified IPNs.
 
-## Características
+<p>
+  <strong>🇺🇸 <a href="./README.md">English</a></strong> · 🇪🇸 <a href="./README.es.md">Español</a>
+</p>
 
-- Integración completa con WooCommerce.
-- Pagos seguros a través de Remesita.
-- Configuración sencilla desde el panel de administración de WordPress.
-- Compatible con las últimas versiones de WooCommerce y WordPress.
-- Personalización de estilos y textos.
-- Soporte para múltiples idiomas.
+[![CI](https://github.com/REMEXFULAP/remesita-pay-for-woocommerce/actions/workflows/ci.yml/badge.svg)](https://github.com/REMEXFULAP/remesita-pay-for-woocommerce/actions/workflows/ci.yml)
+![WooCommerce](https://img.shields.io/badge/WooCommerce-6.5%20%E2%80%93%209.8%2B-7F54B3?style=flat-square)
+![HPOS &amp; Blocks](https://img.shields.io/badge/HPOS%20%26%20Blocks-Compatible-29E3B5?style=flat-square)
+![PHP](https://img.shields.io/badge/PHP-%3E%3D%207.4-777BB4?style=flat-square)
+[![License: GPLv2+](https://img.shields.io/badge/License-GPLv2%2B-slate?style=flat-square)](./LICENSE)
 
-## Requisitos
-
-- WordPress 5.0 o superior.
-- WooCommerce 4.0 o superior.
-- Cuenta activa en Remesita.
-
-## Instalación
-
-1. Descarga el plugin o clónalo desde este repositorio.
-2. Sube la carpeta `remesita-pay-for-woocommerce` al directorio `/wp-content/plugins/` de tu instalación de WordPress.
-3. Activa el plugin desde el menú “Plugins” en WordPress.
-4. Ve a WooCommerce > Ajustes > Pagos y habilita “Remesita Pay”.
-5. Configura tus credenciales de Remesita (API Key, Secret, etc.) en la sección de ajustes del plugin.
-
-## Configuración
-
-1. Ingresa a tu panel de administración de WordPress.
-2. Dirígete a WooCommerce > Ajustes > Pagos > Remesita Pay.
-3. Introduce tus credenciales de Remesita.
-4. Personaliza los textos y estilos según tus necesidades.
-5. Guarda los cambios.
-
-## Uso
-
-Una vez configurado, tus clientes verán la opción de pagar con Remesita en el checkout de tu tienda WooCommerce. Al seleccionar esta opción, serán redirigidos a la pasarela de pago de Remesita para completar la transacción.
-
-## Capturas de pantalla
-
-A continuación se muestran capturas de pantalla del plugin en acción:
-
-### 1. Opción de pago Remesita en el checkout de WooCommerce
-
-![Checkout Remesita Pay](assets/checkout-remesita.png)
-
-### 2. Pantalla de pago en la plataforma Remesita
-
-![Pago Remesita](assets/redirect-gateway.png)
-
-> **Nota:** Guarda las imágenes proporcionadas en la carpeta `assets/` con los nombres `checkout-remesita.png` y `pago-remesita.png` para que se muestren correctamente en la documentación.
-
-## Soporte
-
-Para soporte técnico, reportar errores o sugerencias, por favor abre un issue en este repositorio o contacta al equipo de Remesita.
-
-## Contribuciones
-
-¡Las contribuciones son bienvenidas! Si deseas mejorar este plugin, por favor haz un fork y envía un pull request.
-
-## Licencia
-
-Este plugin está licenciado bajo la licencia MIT.
-
-```
-MIT License
-
-Copyright (c) 2025 Remesita
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-Consulta el archivo [LICENSE](LICENSE) para más detalles.
-
-## Créditos
-
-Desarrollado por el equipo de Remesita.
+</div>
 
 ---
-¿Tienes dudas o necesitas ayuda? Escríbenos a info@remesita.com
+
+## Key Features (v2.0.0)
+
+- **Official Zero-Dependency PHP SDK Embedded**: Works immediately from a plugin ZIP upload without Composer, using `wp_remote_request()` transport with automatic token caching, `401` refresh, and `429 Retry-After` handling.
+- **Hardened IPN Security**: Supports HMAC-SHA256 `X-Remesita-Signature` validation (`WebhookVerifier`) plus optional server-to-server order confirmation (`GET /rest/v1/operation/order/{reference}`) and amount checks before marking WooCommerce orders paid.
+- **Modern WooCommerce Architecture**: Compatible with **High-Performance Order Storage (HPOS)** and **WooCommerce Checkout Blocks**, as well as Classic Checkout and My Account → Pay for Order.
+- **Direct Refunds**: Trigger full or partial refunds from the WooCommerce order screen via `POST /rest/v1/payment/refund`.
+- **Flexible Checkout Configuration**: Configure whether processing fees are absorbed by the merchant (`collector`) or payer (`payer`), and restrict allowed payment methods (`REMWALLET`, `ZELLE`, `SPEI`, `BIZUM`, `IBAN`, `SEIS`, `USDT`, `BITCOIN`, `PAYPAL`).
+- **Connection Diagnostics**: Built-in **Test Remesita API Connection** button right inside WooCommerce payment settings.
+
+---
+
+## Requirements
+
+- WordPress `>= 6.0`
+- WooCommerce `>= 6.5` (tested up to `9.8`)
+- PHP `>= 7.4` (`ext-json`)
+- HTTPS enabled on production storefronts
+- KYC-verified Remesita Business account with API credentials from [Remesita Business Developer Settings](https://remesita.com/business/developer)
+
+---
+
+## Installation
+
+### Option A — Upload Plugin ZIP (Recommended)
+
+1. Download `remesita-pay-for-woocommerce.zip` from [Releases](https://github.com/REMEXFULAP/remesita-pay-for-woocommerce/releases) *(or build it locally with `bash scripts/build-zip.sh`)*.
+2. In WordPress Admin, go to **Plugins → Add New → Upload Plugin**.
+3. Select the ZIP file, click **Install Now**, and activate **RemesitaPay**.
+
+### Option B — Manual Installation
+
+Copy the repository directory into `/wp-content/plugins/remesita-pay-for-woocommerce/` (excluding `tests/`, `scripts/`, and `.git`) and activate from **Plugins**.
+
+---
+
+## Configuration
+
+1. Navigate to **WooCommerce → Settings → Payments → RemesitaPay**.
+2. Enable **RemesitaPay** and configure:
+   - **Business Unit ID** (`businessUnitId`)
+   - **API Key** & **API Secret** (stored masked in WordPress admin)
+   - **Webhook Secret (HMAC-SHA256)** *(recommended)* from your Remesita Business Developer settings
+   - **IPN Endpoint Secret Token**: copy the generated callback URL shown in the settings screen if registering webhooks at the business level
+   - **Processing Fees Assumed By**: `Merchant (collector)` or `Customer (payer)`
+   - **Allowed Payment Methods**: select specific methods or leave empty to allow all enabled methods on your business
+   - **Server-to-Server IPN Verification**: keep enabled so paid notifications are confirmed against Remesita API before fulfilling orders
+3. Click **Save changes**, then click **Test Remesita API Connection** to verify authentication and KYC status.
+
+---
+
+## Screenshots
+
+### 1. RemesitaPay at WooCommerce Checkout
+
+![Checkout RemesitaPay](./assets/checkout-remesita.png)
+
+### 2. Hosted RemesitaPay Checkout Screen
+
+![RemesitaPay Hosted Gateway](./assets/redirect-gateway.png)
+
+---
+
+## Local Verification & Release Packaging
+
+Run offline tests (no WordPress installation or live credentials required):
+
+```bash
+find . -name '*.php' -exec php -l {} +
+php tests/run.php
+```
+
+Build a clean distributable WordPress plugin ZIP (`dist/remesita-pay-for-woocommerce.zip`):
+
+```bash
+bash scripts/build-zip.sh
+```
+
+---
+
+## License
+
+Licensed under [GPL-2.0+](./LICENSE).

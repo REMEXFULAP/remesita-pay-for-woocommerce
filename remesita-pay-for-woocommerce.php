@@ -1,95 +1,96 @@
 <?php
 
-/** 
+/**
  * Plugin Name:       RemesitaPay
- * Plugin URI:        https://https://github.com/REMEXFULAP/remesita-pay-for-woocommerce
- * Description:       Usa este plugin para aceptar pagos con RemesitaPay en tu tienda woocommerce
+ * Plugin URI:        https://github.com/REMEXFULAP/remesita-pay-for-woocommerce
+ * Description:       Accept payments in WooCommerce via Remesita Wallet and supported payment methods with verified IPN webhooks and HPOS / Checkout Blocks support.
  * Author:            REMEXFULAP
- * Author URI:        https://https://github.com/REMEXFULAP/
+ * Author URI:        https://github.com/REMEXFULAP
  * License:           GPL-2.0+
- * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       remesita-pay-for-woocommerce
  * Domain Path:       /languages
- * Requires at least: 4.7
- * Requires PHP: 7.1
- * WC requires at least: 3.4
- * WC tested up to: 8.4
- * Version: 1.0.0
+ * Requires at least: 6.0
+ * Requires PHP:      7.4
+ * WC requires at least: 6.5
+ * WC tested up to:   9.8
+ * Requires Plugins:  woocommerce
+ * Version:           2.0.0
  *
- * @link              https://https://github.com/REMEXFULAP
- * @since             1.0.0
- * @package           Remesita_Pay_For_Woocommerce
- * @copyright Copyright (c) 2024, Remex & Fulap Fintech Group
- * @license   http://www.gnu.org/licenses/gpl-3.0.html GNU General Public License v3.0 
- * 
+ * @package Remesita_Pay_For_Woocommerce
  */
 
-// If this file is called directly, abort.
-defined('ABSPATH') or exit;
+defined('ABSPATH') || exit;
 
-/**
- * Currently plugin version.
- * Start at version 1.0.0 and use SemVer - https://semver.org
- * Rename this for your plugin and update it as you release new versions.
- */
-define('REMESITA_PAY_FOR_WOOCOMMERCE_VERSION', '1.0.0');
+define('REMESITA_PAY_FOR_WOOCOMMERCE_VERSION', '2.0.0');
+define('REMESITA_PAY_PLUGIN_FILE', __FILE__);
+define('REMESITA_PAY_PLUGIN_DIR', plugin_dir_path(__FILE__));
 
-// Make sure WooCommerce is active
-if (!in_array('woocommerce/woocommerce.php', apply_filters('active_plugins', get_option('active_plugins')))) {
-    return;
-}
+require_once REMESITA_PAY_PLUGIN_DIR . 'includes/autoload.php';
+require_once REMESITA_PAY_PLUGIN_DIR . 'includes/class-remesita-text-sanitizer.php';
+require_once REMESITA_PAY_PLUGIN_DIR . 'includes/class-remesita-wp-transport.php';
 
-add_action('before_woocommerce_init', function () {
+add_action('before_woocommerce_init', static function () {
     if (class_exists(\Automattic\WooCommerce\Utilities\FeaturesUtil::class)) {
         \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
+        \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('cart_checkout_blocks', __FILE__, true);
     }
 });
 
+add_action('init', static function () {
+    load_plugin_textdomain(
+        'remesita-pay-for-woocommerce',
+        false,
+        dirname(plugin_basename(__FILE__)) . '/languages'
+    );
+});
 
-
-/*
- * This action hook registers our PHP class as a WooCommerce payment gateway
- */
-add_filter('woocommerce_payment_gateways', 'wc_remesita_pay_add_gateway_class');
-function wc_remesita_pay_add_gateway_class($gateways)
-{
-    $gateways[] = 'WC_RemesitaPay_Gateway'; // your class name is here
+add_filter('woocommerce_payment_gateways', static function ($gateways) {
+    $gateways[] = 'WC_RemesitaPay_Gateway';
     return $gateways;
-}
+});
 
-// Add custom action links
-add_filter('plugin_action_links_' . plugin_basename(__FILE__), 'remesita_pay_action_links');
-function remesita_pay_action_links($links)
-{
-    $plugin_links = array(
-        '<a href="' . admin_url('admin.php?page=wc-settings&tab=checkout&section=remesita-pay') . '">Configuración</a>',
+add_filter('plugin_action_links_' . plugin_basename(__FILE__), static function ($links) {
+    $settingsUrl = admin_url('admin.php?page=wc-settings&tab=checkout&section=remesita-pay');
+    $pluginLinks = array(
+        '<a href="' . esc_url($settingsUrl) . '">' . esc_html__('Settings', 'remesita-pay-for-woocommerce') . '</a>',
     );
-    return array_merge($plugin_links, $links);
-}
+    return array_merge($pluginLinks, $links);
+});
 
+add_action('plugins_loaded', static function () {
+    if (!class_exists('WC_Payment_Gateway')) {
+        return;
+    }
 
+    require_once REMESITA_PAY_PLUGIN_DIR . 'includes/class-wc-remesita-pay-gateway.php';
+}, 11);
 
-/*
- * The class itself, please note that it is inside plugins_loaded action hook
- */
-add_action('plugins_loaded', 'wc_remesita_pay_init_gateway_class', 10);
-function wc_remesita_pay_init_gateway_class()
-{ 
-    include_once plugin_dir_path(__FILE__) . 'WC_Remesita_Pay.php'; 
-    
-}
+add_action('woocommerce_blocks_loaded', static function () {
+    if (!class_exists(\Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType::class)) {
+        return;
+    }
 
+    require_once REMESITA_PAY_PLUGIN_DIR . 'includes/class-wc-remesita-pay-blocks.php';
 
-add_action('admin_menu', 'add_remesita_pay_submenu_page');
-function add_remesita_pay_submenu_page() {
+    add_action(
+        'woocommerce_blocks_payment_method_type_registration',
+        static function (\Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $paymentMethodRegistry) {
+            $paymentMethodRegistry->register(new WC_RemesitaPay_Blocks_Support());
+        }
+    );
+});
+
+add_action('admin_menu', static function () {
     add_submenu_page(
-        'woocommerce', // Slug del menú principal (WooCommerce)
-        'Remesita Pay Settings', // Título de la página
-        'Remesita Pay', // Nombre del submenú
-        'manage_woocommerce', // Capacidad requerida
-        '?page=wc-settings&tab=checkout&section=remesita-pay', // Slug de la página
-        null                          // Callback (no necesario porque estamos redirigiendo)
+        'woocommerce',
+        __('RemesitaPay Settings', 'remesita-pay-for-woocommerce'),
+        __('RemesitaPay', 'remesita-pay-for-woocommerce'),
+        'manage_woocommerce',
+        'remesita-pay-settings',
+        static function () {
+            wp_safe_redirect(admin_url('admin.php?page=wc-settings&tab=checkout&section=remesita-pay'));
+            exit;
+        }
     );
-}
-
- 
+});

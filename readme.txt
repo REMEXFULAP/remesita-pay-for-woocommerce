@@ -1,60 +1,58 @@
-=== Remesita Pay === 
-
-Plugin URI: api.remesita.com
-Tags: payment, remesita, woocommerce, gateway
-Author URI: https://github.com/REMEXFULAP
-Author: REMEXFULAP LABS
-Requires PHP: 5.6
-Requires at least: 4.3
-Tested up to: 5.6
-Stable tag: 1.0.0
-Version: 1.0.0
+=== RemesitaPay ===
+Contributors: remesita, remexfulap
+Tags: payment, remesita, woocommerce, gateway, checkout
+Requires at least: 6.0
+Tested up to: 6.7
+Requires PHP: 7.4
+WC requires at least: 6.5
+WC tested up to: 9.8
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
-Contributors: remesita
 
-Ahora puedes aceptar pagos en tu tienda WordPress usando Remesita Pay 🥳
+Accept payments in WooCommerce using Remesita Wallet and supported payment methods with verified webhooks, HPOS, and Checkout Blocks support.
 
 == Description ==
 
-Remesita Pay para WooCommerce te permite aceptar pagos a través del saldo de cuentas de Remesita, proporcionando una experiencia de pago segura y directa en tu tienda. Configura fácilmente tu ID de unidad de negocio y las claves API y comienza a recibir pagos.
+RemesitaPay for WooCommerce integrates the Remesita hosted payment gateway directly into your WordPress storefront using the official zero-dependency Remesita PHP SDK.
 
-**Características clave:**
-– Integración de pasarela de pago segura.
-– Configuración simple y rápida.
-– Redirección a Remesita para completar compras de manera segura.
- 
-[Puedes ver un Demo Aquí >](https://wordpress-demo.remesita.com/)
-[Documentación de la API de Remesita >](https://api.remesita.com)
+**Key features:**
+- Hosted checkout redirect via `POST /rest/v1/payment-link`.
+- Compatible with WooCommerce High-Performance Order Storage (HPOS) and Checkout Blocks.
+- Hardened IPN webhook handling with HMAC-SHA256 signature verification and server-to-server order confirmation (`GET /rest/v1/operation/order/{reference}`).
+- Full and partial refunds from WooCommerce order admin (`POST /rest/v1/payment/refund`).
+- Configurable fee responsibility (`collector` or `payer`) and allowed payment methods (`REMWALLET`, `ZELLE`, `SPEI`, `BIZUM`, `IBAN`, `SEIS`, `USDT`, `BITCOIN`, `PAYPAL`).
+- Built-in connection test inside WooCommerce gateway settings.
 
-== Screenshots ==
+[Remesita Developer Portal](https://remesita.com/api-docs)
+[Live WordPress Sandbox Demo](https://wordpress-demo.remesita.com/)
 
-== Instalation ==
+== Installation ==
 
-1. Encuetra el plugin a través del menú 'Plugins' en WordPress e instálalo.
-2. Activa el plugin a través del menú 'Plugins' en WordPress.
-3. Ve a WooCommerce > Configuración > Pagos y configura la pasarela de pago Remesita Pay.
+1. Upload `remesita-pay-for-woocommerce.zip` via **Plugins > Add New > Upload Plugin** and activate **RemesitaPay**.
+2. Go to **WooCommerce > Settings > Payments > RemesitaPay**.
+3. Enter your **Business Unit ID**, **API Key**, **API Secret**, and **Webhook Secret** from your KYC-verified Remesita Business Developer portal.
+4. Click **Save changes** and test connectivity using **Test Remesita API Connection**.
 
 == Frequently Asked Questions ==
 
-= ¿Qué es Remesita Pay? =
-Es una pasarela de pago que permite aceptar pagos con tarjetas y criptomonedas.
+= What does RemesitaPay support? =
+Customers can pay with Remesita Wallet (`REMWALLET`) and any enabled methods configured for your business unit (`ZELLE`, `SPEI`, `BIZUM`, `IBAN`, `SEIS`, `USDT`, `BITCOIN`, `PAYPAL`).
 
-= ¿Cómo configuro el plugin? =
-Ve a WooCommerce > Configuración > Pagos para configurar los ajustes de Remesita Pay.
+= Does it work with WooCommerce HPOS and Checkout Blocks? =
+Yes. Version 2.0.0 declares compatibility with both `custom_order_tables` (HPOS) and `cart_checkout_blocks`.
 
-= ¿El plugin es seguro? =
-Sí, utiliza métodos de integración estándar de WooCommerce y un procesamiento de pago seguro.
+= How are IPN webhooks secured? =
+The plugin verifies HMAC-SHA256 signatures when a Webhook Secret is configured and verifies payment status and amount server-to-server against `GET /rest/v1/operation/order/{reference}` before marking orders paid.
 
 == Changelog ==
 
-= 1.0 =
-* Lanzamiento inicial.
+= 2.0.0 =
+* Security: Added HMAC-SHA256 signature verification (`X-Remesita-Signature`) and server-to-server order/amount verification before completing IPN orders.
+* Security: Masked `API Secret` and `Webhook Secret` admin inputs and escaped all order notes.
+* SDK: Embedded official zero-dependency `remexfulap/remesita-sdk` with `wp_remote_request()` transport, automatic `401` token refresh, and `429 Retry-After` retries.
+* Fix: Fixed undefined `$body['reference']` bug when persisting order references, fixed `process_refund()` HTTP 200/410 handling, stopped premature cart clearing, and fixed `do_ssl_check()` admin notice rendering.
+* Compatibility: Added WooCommerce Checkout Blocks support, HPOS-safe meta storage, and restricted methods to active supported options.
 
-== Upgrade Notice ==
-
-= 1.0 =
-* Lanzamiento inicial – Recomendado para todos los usuarios.
-
-
- 
+= 1.0.0 =
+* Initial release.
