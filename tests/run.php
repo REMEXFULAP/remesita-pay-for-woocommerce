@@ -179,6 +179,20 @@ namespace {
         {
             return $this->settings[$key] ?? $default;
         }
+        public function update_option(string $key, $value = ''): bool
+        {
+            $this->settings[$key] = $value;
+            return true;
+        }
+        public function generate_settings_html($form_fields = array(), $echo = true): string
+        {
+            $html = '<tr><th>Mock Setting</th><td><input type="text" /></td></tr>';
+            if ($echo) {
+                echo $html;
+                return '';
+            }
+            return $html;
+        }
         public function is_available() { return $this->enabled === 'yes'; }
         public function get_return_url($order): string { return 'https://store.example.com/order-received/' . $order->get_id(); }
     }
@@ -315,20 +329,58 @@ namespace {
     assertSame(200, $retryIpnRes['status'], 'Repeated paid IPN returns idempotent 200 (never 409)');
     assertSame('already_paid', $retryIpnRes['body']['status'], 'Repeated paid IPN returns already_paid');
 
-    // 5. Anti-spoof when no webhook_secret is configured: refuses unpaid remote status
+    // 5. Seamless HMAC modes:
+    //    5a. Strict mode falls back automatically to api_secret when webhook_secret is blank
     $GLOBALS['__wp_options']['woocommerce_remesita-pay_settings']['webhook_secret'] = '';
+    $GLOBALS['__wp_options']['woocommerce_remesita-pay_settings']['hmac_mode'] = 'strict';
     $order102 = new WC_Order(102, 120.00);
     $GLOBALS['__mock_orders'][102] = $order102;
+    $strictFallbackTransport = new MockSdkTransport(function ($method, $url) {
+        if (strpos($url, '/rest/v1/auth') !== false) {
+            return new HttpResponse(200, [], json_encode(['accessToken' => 'tok_abc']));
+        }
+        return new HttpResponse(200, [], json_encode(['reference' => 'RM102OK', 'status' => 'paid', 'amount' => 120.00]));
+    });
+    $strictFallbackGateway = new WC_RemesitaPay_Gateway($strictFallbackTransport);
+    assertSame('rs_live', $strictFallbackGateway->get_effective_webhook_secret(), 'Falls back to api_secret when webhook_secret is blank');
+
+    $strictPayload102 = json_encode(['custom_id' => 'WP102', 'ref' => 'RM102OK', 'status' => 'paid']);
+    $missingSigRes = $strictFallbackGateway->process_ipn_payload($strictPayload102, []);
+    assertSame(401, $missingSigRes['status'], 'Strict mode rejects unsigned webhook with 401');
+    assertTrue(!$order102->is_paid(), 'Unsigned IPN leaves order unpaid in strict mode');
+
+    $apiSecretSig = WebhookVerifier::signPayload($strictPayload102, 'rs_live', time());
+    $strictOkRes = $strictFallbackGateway->process_ipn_payload($strictPayload102, ['X-Remesita-Signature' => $apiSecretSig]);
+    assertSame(200, $strictOkRes['status'], 'Strict mode accepts X-Remesita-Signature signed with api_secret');
+    assertTrue($order102->is_paid(), 'Order marked paid when strict HMAC + remote API both pass');
+
+    //    5b. Custom webhook_secret override takes precedence over api_secret
+    $GLOBALS['__wp_options']['woocommerce_remesita-pay_settings']['webhook_secret'] = 'whsec_override_999';
+    $overrideGateway = new WC_RemesitaPay_Gateway($strictFallbackTransport);
+    assertSame('whsec_override_999', $overrideGateway->get_effective_webhook_secret(), 'Custom webhook_secret overrides api_secret');
+    $order103 = new WC_Order(103, 55.00);
+    $GLOBALS['__mock_orders'][103] = $order103;
+    $payload103 = json_encode(['custom_id' => 'WP103', 'ref' => 'RM102OK', 'status' => 'paid']);
+    $wrongSecretSig = WebhookVerifier::signPayload($payload103, 'rs_live', time());
+    assertSame(401, $overrideGateway->process_ipn_payload($payload103, ['X-Remesita-Signature' => $wrongSecretSig])['status'], 'Custom override rejects signatures signed with old api_secret');
+
+    //    5c. Transition mode (verify_if_present): rejects bad signature (401) and blocks spoofed unsigned IPN via API check (403)
+    $GLOBALS['__wp_options']['woocommerce_remesita-pay_settings']['webhook_secret'] = '';
+    $GLOBALS['__wp_options']['woocommerce_remesita-pay_settings']['hmac_mode'] = 'verify_if_present';
+    $order104 = new WC_Order(104, 120.00);
+    $GLOBALS['__mock_orders'][104] = $order104;
     $spoofTransport = new MockSdkTransport(function ($method, $url) {
         if (strpos($url, '/rest/v1/auth') !== false) {
             return new HttpResponse(200, [], json_encode(['accessToken' => 'tok_abc']));
         }
-        return new HttpResponse(200, [], json_encode(['reference' => 'FAKE102', 'status' => 'pending', 'amount' => 120.00]));
+        return new HttpResponse(200, [], json_encode(['reference' => 'FAKE104', 'status' => 'pending', 'amount' => 120.00]));
     });
-    $unsignedGateway = new WC_RemesitaPay_Gateway($spoofTransport);
-    $spoofRes = $unsignedGateway->process_ipn_payload(json_encode(['custom_id' => 'WP102', 'ref' => 'FAKE102', 'status' => 'paid']));
-    assertSame(403, $spoofRes['status'], 'Server-to-server IPN guard blocks spoofed unpaid callback');
-    assertTrue(!$order102->is_paid(), 'Spoofed order stays unpaid');
+    $transitionGateway = new WC_RemesitaPay_Gateway($spoofTransport);
+    $transitionPayload = json_encode(['custom_id' => 'WP104', 'ref' => 'FAKE104', 'status' => 'paid']);
+    assertSame(401, $transitionGateway->process_ipn_payload($transitionPayload, ['X-Remesita-Signature' => 't=1,v1=bad'])['status'], 'Transition mode rejects invalid HMAC header with 401');
+    $spoofRes = $transitionGateway->process_ipn_payload($transitionPayload, []);
+    assertSame(403, $spoofRes['status'], 'Server-to-server IPN guard blocks unsigned spoofed unpaid callback in transition mode');
+    assertTrue(!$order104->is_paid(), 'Spoofed order stays unpaid');
 
     // 6. Refund accepts HTTP 410 from backend refundPayment
     $refundResult = $gateway->process_refund(101, 49.99, 'Customer requested refund');
@@ -341,6 +393,15 @@ namespace {
     $blocksData = $blocks->get_payment_method_data();
     assertSame('RemesitaPay', $blocksData['title'], 'Blocks exposes public title');
     assertTrue(!array_key_exists('api_secret', $blocksData), 'Blocks never leaks secrets');
+
+    // 8. Admin UI renders hero, status pills, connection tester, and IPN HMAC controls cleanly
+    ob_start();
+    $gateway->admin_options();
+    $adminHtml = (string) ob_get_clean();
+    assertTrue(strpos($adminHtml, 'remesita-admin-wrap') !== false, 'Admin UI renders root container');
+    assertTrue(strpos($adminHtml, 'remesita-pay-test-btn') !== false, 'Admin UI renders connection tester button');
+    assertTrue(strpos($adminHtml, 'remesita-pay-copy-ipn') !== false, 'Admin UI renders copy IPN URL button');
+    assertTrue(strpos($adminHtml, 'HMAC-SHA256') !== false, 'Admin UI renders HMAC-SHA256 card');
 
     echo "All WooCommerce plugin unit assertions passed.\n";
 }

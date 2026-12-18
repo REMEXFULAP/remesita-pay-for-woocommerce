@@ -23,6 +23,7 @@ if (!class_exists('WC_RemesitaPay_Gateway')) {
         private string $api_key = '';
         private string $api_secret = '';
         private string $webhook_secret = '';
+        private string $hmac_mode = 'strict';
         private string $ipn_hash = '';
         private string $fee_assumed_by = 'collector';
         /** @var array<int, string> */
@@ -70,6 +71,7 @@ if (!class_exists('WC_RemesitaPay_Gateway')) {
             $this->api_key             = trim((string) $this->get_option('api_key', ''));
             $this->api_secret          = trim((string) $this->get_option('api_secret', ''));
             $this->webhook_secret      = trim((string) $this->get_option('webhook_secret', ''));
+            $this->hmac_mode           = $this->get_option('hmac_mode', 'strict') === 'verify_if_present' ? 'verify_if_present' : 'strict';
             $this->ipn_hash            = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $this->get_option('ipn_hash', ''));
             $this->fee_assumed_by      = $this->get_option('fee_assumed_by', 'collector') === 'payer' ? 'payer' : 'collector';
             $this->payment_methods     = Remesita_Text_Sanitizer::filterSupportedMethods($this->get_option('payment_methods', array()));
@@ -86,11 +88,79 @@ if (!class_exists('WC_RemesitaPay_Gateway')) {
             if (function_exists('add_action')) {
                 if (function_exists('is_admin') && is_admin()) {
                     add_action('woocommerce_update_options_payment_gateways_' . $this->id, array($this, 'process_admin_options'));
+                    add_action('admin_enqueue_scripts', array($this, 'admin_scripts'));
                 }
                 add_action('wp_enqueue_scripts', array($this, 'payment_scripts'));
                 add_action('admin_notices', array($this, 'do_ssl_check'));
                 add_action('woocommerce_api_remesita_pay_' . $this->ipn_hash . '_ipn', array($this, 'handle_ipn'));
                 add_action('wp_ajax_remesita_pay_test_connection', array($this, 'ajax_test_connection'));
+                add_action('wp_ajax_remesita_pay_regenerate_ipn_token', array($this, 'ajax_regenerate_ipn_token'));
+            }
+        }
+
+        /**
+         * Returns the active HMAC-SHA256 signing secret (custom override or merchant API Secret).
+         */
+        public function get_effective_webhook_secret(): string
+        {
+            return $this->webhook_secret !== '' ? $this->webhook_secret : $this->api_secret;
+        }
+
+        public function admin_scripts($hook = ''): void
+        {
+            if (!isset($_GET['page'], $_GET['section']) || $_GET['page'] !== 'wc-settings' || $_GET['section'] !== $this->id) {
+                return;
+            }
+            if (!defined('REMESITA_PAY_PLUGIN_FILE') || !function_exists('plugins_url')) {
+                return;
+            }
+
+            if (function_exists('wp_enqueue_style')) {
+                wp_enqueue_style(
+                    'remesita-pay-admin',
+                    plugins_url('assets/css/remesita-pay-admin.css', REMESITA_PAY_PLUGIN_FILE),
+                    array(),
+                    REMESITA_PAY_FOR_WOOCOMMERCE_VERSION
+                );
+            }
+
+            if (function_exists('wp_enqueue_script')) {
+                wp_enqueue_script(
+                    'remesita-pay-admin',
+                    plugins_url('assets/js/remesita-pay-admin.js', REMESITA_PAY_PLUGIN_FILE),
+                    array(),
+                    REMESITA_PAY_FOR_WOOCOMMERCE_VERSION,
+                    true
+                );
+
+                if (function_exists('wp_localize_script')) {
+                    wp_localize_script(
+                        'remesita-pay-admin',
+                        'remesitaPayAdmin',
+                        array(
+                            'ajaxUrl'    => function_exists('admin_url') ? admin_url('admin-ajax.php') : '',
+                            'testNonce'  => function_exists('wp_create_nonce') ? wp_create_nonce('remesita_pay_test_connection') : '',
+                            'regenNonce' => function_exists('wp_create_nonce') ? wp_create_nonce('remesita_pay_regenerate_ipn_token') : '',
+                            'i18n'       => array(
+                                'showSecret'         => __('Show', 'remesita-pay-for-woocommerce'),
+                                'hideSecret'         => __('Hide', 'remesita-pay-for-woocommerce'),
+                                'checkingConnection' => __('Testing authentication & business units with Remesita API...', 'remesita-pay-for-woocommerce'),
+                                'connected'          => __('Connected to Remesita API', 'remesita-pay-for-woocommerce'),
+                                'connectionFailed'   => __('Connection failed', 'remesita-pay-for-woocommerce'),
+                                'networkError'       => __('Network error while communicating with WordPress/Remesita.', 'remesita-pay-for-woocommerce'),
+                                'accountLabel'       => __('Account', 'remesita-pay-for-woocommerce'),
+                                'businessesLabel'    => __('Business Units', 'remesita-pay-for-woocommerce'),
+                                'matchedUnitLabel'   => __('Matched Unit', 'remesita-pay-for-woocommerce'),
+                                'latencyLabel'       => __('Latency', 'remesita-pay-for-woocommerce'),
+                                'copied'             => __('Copied!', 'remesita-pay-for-woocommerce'),
+                                'confirmRegenerate'  => __('Regenerating your IPN endpoint token will invalidate the previous callback URL. Update any custom webhook rules afterward. Continue?', 'remesita-pay-for-woocommerce'),
+                                'regenerating'       => __('Regenerating token...', 'remesita-pay-for-woocommerce'),
+                                'regenerated'        => __('IPN token updated.', 'remesita-pay-for-woocommerce'),
+                                'regenFailed'        => __('Could not regenerate IPN token.', 'remesita-pay-for-woocommerce'),
+                            ),
+                        )
+                    );
+                }
             }
         }
 
@@ -184,64 +254,193 @@ if (!class_exists('WC_RemesitaPay_Gateway')) {
 
         public function admin_options()
         {
-            parent::admin_options();
-
-            $nonce = function_exists('wp_create_nonce') ? wp_create_nonce('remesita_pay_test_connection') : '';
-            $ajaxUrl = function_exists('admin_url') ? admin_url('admin-ajax.php') : '';
-            $ipnUrl  = $this->get_ipn_url();
+            $logoUrl = defined('REMESITA_PAY_PLUGIN_FILE') && function_exists('plugins_url')
+                ? plugins_url('assets/remesita-pay.png', REMESITA_PAY_PLUGIN_FILE)
+                : '';
+            $backUrl = function_exists('admin_url')
+                ? admin_url('admin.php?page=wc-settings&tab=checkout')
+                : '#';
+            $ipnUrl = $this->get_ipn_url();
+            $version = defined('REMESITA_PAY_FOR_WOOCOMMERCE_VERSION') ? REMESITA_PAY_FOR_WOOCOMMERCE_VERSION : '2.0.0';
+            $isSsl = function_exists('is_ssl') ? is_ssl() : false;
+            $hasCreds = $this->business_unit_id !== '' && $this->api_key !== '' && $this->api_secret !== '';
+            $isStrictHmac = $this->hmac_mode === 'strict';
+            $usingCustomSecret = $this->webhook_secret !== '';
+            $effectiveSecretReady = $this->get_effective_webhook_secret() !== '';
+            $escapeAttr = function_exists('esc_attr') ? 'esc_attr' : 'esc_html';
             ?>
-            <div style="margin-top:20px;padding:16px;background:#fff;border:1px solid #ccd0d4;border-radius:6px;max-width:760px;">
-                <h3 style="margin-top:0;"><?php echo esc_html__('Connection Diagnostics & IPN Endpoint', 'remesita-pay-for-woocommerce'); ?></h3>
-                <p>
-                    <strong><?php echo esc_html__('IPN Callback URL:', 'remesita-pay-for-woocommerce'); ?></strong>
-                    <code><?php echo esc_html($ipnUrl); ?></code>
-                </p>
-                <p>
-                    <button type="button" class="button button-secondary" id="remesita-pay-test-btn">
-                        <?php echo esc_html__('Test Remesita API Connection', 'remesita-pay-for-woocommerce'); ?>
-                    </button>
-                    <span id="remesita-pay-test-status" style="margin-left:10px;font-weight:600;"></span>
-                </p>
+            <div class="remesita-admin-wrap">
+                <div class="remesita-hero">
+                    <div class="remesita-hero-top">
+                        <div class="remesita-brand">
+                            <?php if ($logoUrl !== '') : ?>
+                                <div class="remesita-brand-logo">
+                                    <img src="<?php echo esc_url($logoUrl); ?>" alt="RemesitaPay" />
+                                </div>
+                            <?php endif; ?>
+                            <div class="remesita-brand-text">
+                                <h2>
+                                    <?php echo esc_html__('RemesitaPay for WooCommerce', 'remesita-pay-for-woocommerce'); ?>
+                                    <span class="remesita-version-badge">v<?php echo esc_html($version); ?></span>
+                                </h2>
+                                <p><?php echo esc_html($this->method_description); ?></p>
+                            </div>
+                        </div>
+                        <div class="remesita-hero-links">
+                            <a class="remesita-hero-link" href="<?php echo esc_url($backUrl); ?>">
+                                &larr; <?php echo esc_html__('All Payments', 'remesita-pay-for-woocommerce'); ?>
+                            </a>
+                            <a class="remesita-hero-link" href="https://remesita.com/business/developer" target="_blank" rel="noopener noreferrer">
+                                <?php echo esc_html__('Developer Portal', 'remesita-pay-for-woocommerce'); ?> &#8599;
+                            </a>
+                            <a class="remesita-hero-link" href="https://remesita.com/api-docs" target="_blank" rel="noopener noreferrer">
+                                <?php echo esc_html__('API Docs', 'remesita-pay-for-woocommerce'); ?> &#8599;
+                            </a>
+                            <a class="remesita-hero-link" href="https://github.com/REMEXFULAP/remesita-sdks" target="_blank" rel="noopener noreferrer">
+                                <?php echo esc_html__('Official SDKs', 'remesita-pay-for-woocommerce'); ?> &#8599;
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="remesita-status-strip">
+                        <span class="remesita-pill <?php echo $this->enabled === 'yes' ? 'remesita-pill--ok' : 'remesita-pill--muted'; ?>">
+                            <span class="remesita-pill-dot"></span>
+                            <?php echo $this->enabled === 'yes'
+                                ? esc_html__('Gateway Enabled', 'remesita-pay-for-woocommerce')
+                                : esc_html__('Gateway Disabled', 'remesita-pay-for-woocommerce'); ?>
+                        </span>
+                        <span class="remesita-pill <?php echo $this->sandbox ? 'remesita-pill--warn' : 'remesita-pill--ok'; ?>">
+                            <span class="remesita-pill-dot"></span>
+                            <?php echo $this->sandbox
+                                ? esc_html__('Sandbox Mode', 'remesita-pay-for-woocommerce')
+                                : esc_html__('Live Environment', 'remesita-pay-for-woocommerce'); ?>
+                        </span>
+                        <span class="remesita-pill <?php echo $isSsl ? 'remesita-pill--ok' : 'remesita-pill--warn'; ?>">
+                            <span class="remesita-pill-dot"></span>
+                            <?php echo $isSsl
+                                ? esc_html__('HTTPS / SSL Active', 'remesita-pay-for-woocommerce')
+                                : esc_html__('SSL Recommended', 'remesita-pay-for-woocommerce'); ?>
+                        </span>
+                        <span class="remesita-pill <?php echo ($isStrictHmac && $effectiveSecretReady) ? 'remesita-pill--ok' : 'remesita-pill--warn'; ?>">
+                            <span class="remesita-pill-dot"></span>
+                            <?php echo $isStrictHmac
+                                ? esc_html__('HMAC-SHA256 Strict', 'remesita-pay-for-woocommerce')
+                                : esc_html__('HMAC-SHA256 Transition', 'remesita-pay-for-woocommerce'); ?>
+                        </span>
+                        <span class="remesita-pill remesita-pill--info">
+                            <span class="remesita-pill-dot"></span>
+                            <?php echo esc_html__('HPOS &amp; Blocks Ready', 'remesita-pay-for-woocommerce'); ?>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="remesita-ops-grid">
+                    <div class="remesita-card">
+                        <div class="remesita-card-header">
+                            <div>
+                                <h3 class="remesita-card-title"><?php echo esc_html__('Live API Diagnostics', 'remesita-pay-for-woocommerce'); ?></h3>
+                                <p class="remesita-card-subtitle"><?php echo esc_html__('Verify OAuth credentials, KYC status, latency, and active business unit ownership in real time.', 'remesita-pay-for-woocommerce'); ?></p>
+                            </div>
+                            <span class="remesita-card-badge"><?php echo $hasCreds ? esc_html__('Ready', 'remesita-pay-for-woocommerce') : esc_html__('Setup', 'remesita-pay-for-woocommerce'); ?></span>
+                        </div>
+
+                        <div class="remesita-checklist">
+                            <div class="remesita-check-item">
+                                <span class="remesita-check-mark <?php echo $this->business_unit_id !== '' ? 'remesita-check-mark--ok' : 'remesita-check-mark--missing'; ?>">
+                                    <?php echo $this->business_unit_id !== '' ? '&#10003;' : '!'; ?>
+                                </span>
+                                <span><?php echo esc_html__('Business Unit ID', 'remesita-pay-for-woocommerce'); ?></span>
+                            </div>
+                            <div class="remesita-check-item">
+                                <span class="remesita-check-mark <?php echo $this->api_key !== '' ? 'remesita-check-mark--ok' : 'remesita-check-mark--missing'; ?>">
+                                    <?php echo $this->api_key !== '' ? '&#10003;' : '!'; ?>
+                                </span>
+                                <span><?php echo esc_html__('API Key', 'remesita-pay-for-woocommerce'); ?></span>
+                            </div>
+                            <div class="remesita-check-item">
+                                <span class="remesita-check-mark <?php echo $this->api_secret !== '' ? 'remesita-check-mark--ok' : 'remesita-check-mark--missing'; ?>">
+                                    <?php echo $this->api_secret !== '' ? '&#10003;' : '!'; ?>
+                                </span>
+                                <span><?php echo esc_html__('API Secret', 'remesita-pay-for-woocommerce'); ?></span>
+                            </div>
+                            <div class="remesita-check-item">
+                                <span class="remesita-check-mark <?php echo $effectiveSecretReady ? 'remesita-check-mark--ok' : 'remesita-check-mark--missing'; ?>">
+                                    <?php echo $effectiveSecretReady ? '&#10003;' : '!'; ?>
+                                </span>
+                                <span><?php echo esc_html__('HMAC Signing Key', 'remesita-pay-for-woocommerce'); ?></span>
+                            </div>
+                        </div>
+
+                        <div class="remesita-actions-row">
+                            <button type="button" class="button remesita-btn-primary" id="remesita-pay-test-btn">
+                                <?php echo esc_html__('Test Remesita API Connection', 'remesita-pay-for-woocommerce'); ?>
+                            </button>
+                        </div>
+                        <div id="remesita-pay-test-status" class="remesita-diag-result" aria-live="polite"></div>
+                    </div>
+
+                    <div class="remesita-card">
+                        <div class="remesita-card-header">
+                            <div>
+                                <h3 class="remesita-card-title"><?php echo esc_html__('Webhook &amp; HMAC-SHA256 Endpoint', 'remesita-pay-for-woocommerce'); ?></h3>
+                                <p class="remesita-card-subtitle"><?php echo esc_html__('Automatically sent per payment link and signed with X-Remesita-Signature.', 'remesita-pay-for-woocommerce'); ?></p>
+                            </div>
+                            <span class="remesita-card-badge">HMAC-SHA256</span>
+                        </div>
+
+                        <div class="remesita-url-box">
+                            <code id="remesita-pay-ipn-url" class="remesita-url-code"><?php echo esc_html($ipnUrl); ?></code>
+                            <button type="button" class="button remesita-btn-secondary" id="remesita-pay-copy-ipn">
+                                <?php echo esc_html__('Copy URL', 'remesita-pay-for-woocommerce'); ?>
+                            </button>
+                        </div>
+
+                        <div class="remesita-actions-row">
+                            <button type="button" class="button remesita-btn-secondary" id="remesita-pay-regen-ipn">
+                                <?php echo esc_html__('Regenerate IPN Token', 'remesita-pay-for-woocommerce'); ?>
+                            </button>
+                            <span id="remesita-pay-regen-status" class="remesita-regen-status" aria-live="polite"></span>
+                        </div>
+
+                        <div class="remesita-meta-grid">
+                            <div>
+                                <span class="remesita-meta-label"><?php echo esc_html__('Signature Header', 'remesita-pay-for-woocommerce'); ?></span>
+                                <span class="remesita-meta-value"><code>X-Remesita-Signature</code></span>
+                            </div>
+                            <div>
+                                <span class="remesita-meta-label"><?php echo esc_html__('Verification Key Source', 'remesita-pay-for-woocommerce'); ?></span>
+                                <span class="remesita-meta-value">
+                                    <?php if ($usingCustomSecret) : ?>
+                                        <?php echo esc_html__('Custom Webhook Secret Override', 'remesita-pay-for-woocommerce'); ?>
+                                    <?php elseif ($this->api_secret !== '') : ?>
+                                        <?php echo esc_html__('API Secret (Automatic)', 'remesita-pay-for-woocommerce'); ?>
+                                    <?php else : ?>
+                                        <?php echo esc_html__('Not Configured', 'remesita-pay-for-woocommerce'); ?>
+                                    <?php endif; ?>
+                                </span>
+                            </div>
+                            <div>
+                                <span class="remesita-meta-label"><?php echo esc_html__('Replay Tolerance', 'remesita-pay-for-woocommerce'); ?></span>
+                                <span class="remesita-meta-value"><?php echo esc_html__('300 seconds (t=<unix_ts>,v1=<hex>)', 'remesita-pay-for-woocommerce'); ?></span>
+                            </div>
+                            <div>
+                                <span class="remesita-meta-label"><?php echo esc_html__('Server API Confirmation', 'remesita-pay-for-woocommerce'); ?></span>
+                                <span class="remesita-meta-value">
+                                    <?php echo $this->verify_ipn_with_api
+                                        ? esc_html__('Enabled (GET /operation/order)', 'remesita-pay-for-woocommerce')
+                                        : esc_html__('Disabled', 'remesita-pay-for-woocommerce'); ?>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="remesita-settings-card" data-gateway-id="<?php echo $escapeAttr($this->id); ?>">
+                    <table class="form-table">
+                        <?php $this->generate_settings_html(); ?>
+                    </table>
+                </div>
             </div>
-            <script>
-            (function () {
-                var btn = document.getElementById('remesita-pay-test-btn');
-                var statusEl = document.getElementById('remesita-pay-test-status');
-                if (!btn || !statusEl) return;
-                btn.addEventListener('click', function () {
-                    btn.disabled = true;
-                    statusEl.style.color = '#374151';
-                    statusEl.textContent = '<?php echo esc_js(__('Checking connection...', 'remesita-pay-for-woocommerce')); ?>';
-                    var body = new URLSearchParams({
-                        action: 'remesita_pay_test_connection',
-                        nonce: '<?php echo esc_js($nonce); ?>'
-                    });
-                    fetch('<?php echo esc_url($ajaxUrl); ?>', {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-                        body: body.toString()
-                    })
-                    .then(function (r) { return r.json(); })
-                    .then(function (res) {
-                        if (res && res.success) {
-                            statusEl.style.color = '#059669';
-                            statusEl.textContent = (res.data && res.data.message) ? res.data.message : 'Connected';
-                        } else {
-                            statusEl.style.color = '#dc2626';
-                            statusEl.textContent = (res && res.data && res.data.message) ? res.data.message : 'Connection failed';
-                        }
-                    })
-                    .catch(function () {
-                        statusEl.style.color = '#dc2626';
-                        statusEl.textContent = '<?php echo esc_js(__('Network error while testing connection.', 'remesita-pay-for-woocommerce')); ?>';
-                    })
-                    .finally(function () {
-                        btn.disabled = false;
-                    });
-                });
-            })();
-            </script>
             <?php
         }
 
@@ -260,17 +459,70 @@ if (!class_exists('WC_RemesitaPay_Gateway')) {
                 ), 400);
             }
 
+            $startedAt = microtime(true);
             try {
                 $client = $this->build_client();
                 $profile = $client->account->me();
                 $businesses = $client->account->listBusinesses();
-                $email = isset($profile['email']) ? (string) $profile['email'] : 'verified account';
+                $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+                $email = isset($profile['email']) ? sanitize_text_field((string) $profile['email']) : 'verified account';
+
+                $businessList = is_array($businesses) ? $businesses : array();
+                $matchedBusiness = null;
+                if ($this->business_unit_id !== '') {
+                    foreach ($businessList as $bu) {
+                        if (!is_array($bu)) {
+                            continue;
+                        }
+                        foreach (array('id', 'uid', 'uuid', 'code') as $idKey) {
+                            if (isset($bu[$idKey]) && (string) $bu[$idKey] === $this->business_unit_id) {
+                                $matchedBusiness = $bu;
+                                break 2;
+                            }
+                        }
+                    }
+                }
+
+                $businessMatched = $matchedBusiness !== null;
+                $businessName = $businessMatched
+                    ? sanitize_text_field((string) ($matchedBusiness['name'] ?? ($matchedBusiness['title'] ?? $this->business_unit_id)))
+                    : '';
+                $businessStatus = $businessMatched
+                    ? sanitize_text_field((string) ($matchedBusiness['status'] ?? ''))
+                    : '';
+
+                $warning = ($this->business_unit_id !== '' && !$businessMatched)
+                    || ($businessStatus !== '' && strtolower($businessStatus) !== 'approved');
+
+                $message = $businessMatched
+                    ? sprintf(
+                        __('Authenticated as %s and verified Business Unit "%s".', 'remesita-pay-for-woocommerce'),
+                        $email,
+                        $businessName
+                    )
+                    : ($this->business_unit_id !== ''
+                        ? sprintf(
+                            __('Authenticated as %s, but Business Unit ID "%s" was not found among %d units on this account.', 'remesita-pay-for-woocommerce'),
+                            $email,
+                            sanitize_text_field($this->business_unit_id),
+                            count($businessList)
+                        )
+                        : sprintf(
+                            __('Authenticated as %s (%d business units available).', 'remesita-pay-for-woocommerce'),
+                            $email,
+                            count($businessList)
+                        ));
+
                 wp_send_json_success(array(
-                    'message' => sprintf(
-                        __('Authenticated as %s (%d business units).', 'remesita-pay-for-woocommerce'),
-                        sanitize_text_field($email),
-                        is_array($businesses) ? count($businesses) : 0
-                    ),
+                    'message'          => $message,
+                    'email'            => $email,
+                    'business_count'   => count($businessList),
+                    'business_unit_id' => sanitize_text_field($this->business_unit_id),
+                    'business_matched' => $businessMatched,
+                    'business_name'    => $businessName,
+                    'business_status'  => $businessStatus,
+                    'business_warning' => $warning,
+                    'latency_ms'       => $latencyMs,
                 ));
             } catch (KycRequiredException $e) {
                 wp_send_json_error(array(
@@ -281,6 +533,26 @@ if (!class_exists('WC_RemesitaPay_Gateway')) {
                     'message' => sanitize_text_field($e->getMessage()),
                 ), 400);
             }
+        }
+
+        public function ajax_regenerate_ipn_token(): void
+        {
+            if (function_exists('check_ajax_referer')) {
+                check_ajax_referer('remesita_pay_regenerate_ipn_token', 'nonce');
+            }
+            if (function_exists('current_user_can') && !current_user_can('manage_woocommerce')) {
+                wp_send_json_error(array('message' => __('Unauthorized.', 'remesita-pay-for-woocommerce')), 403);
+            }
+
+            $newHash = bin2hex(random_bytes(12));
+            $this->ipn_hash = $newHash;
+            $this->update_option('ipn_hash', $newHash);
+
+            wp_send_json_success(array(
+                'ipn_hash' => $newHash,
+                'ipn_url'  => $this->get_ipn_url(),
+                'message'  => __('IPN endpoint token rotated and saved.', 'remesita-pay-for-woocommerce'),
+            ));
         }
 
         /**
@@ -448,13 +720,27 @@ if (!class_exists('WC_RemesitaPay_Gateway')) {
                 return array('status' => 400, 'body' => array('ok' => false, 'error' => 'Invalid JSON payload'));
             }
 
-            // 1. Optional cryptographic HMAC-SHA256 signature verification when webhook_secret is configured.
-            if ($this->webhook_secret !== '') {
-                $signature = $this->extract_signature_header($headers);
-                if (!WebhookVerifier::verifySignature($rawBody, $signature, $this->webhook_secret, 300)) {
+            // 1. Cryptographic HMAC-SHA256 verification (custom override or merchant API Secret).
+            $effectiveSecret = $this->get_effective_webhook_secret();
+            $signature       = $this->extract_signature_header($headers);
+            $hmacVerified    = false;
+
+            if ($this->hmac_mode === 'strict') {
+                if ($effectiveSecret === '') {
+                    self::log('IPN error: Webhook HMAC signing secret is not configured.', 'error');
+                    return array('status' => 401, 'body' => array('ok' => false, 'error' => 'Webhook signing secret is not configured'));
+                }
+                if ($signature === '' || !WebhookVerifier::verifySignature($rawBody, $signature, $effectiveSecret, 300)) {
+                    self::log('IPN security warning: Missing or invalid HMAC signature in strict mode.', 'warning');
+                    return array('status' => 401, 'body' => array('ok' => false, 'error' => 'Invalid or missing webhook signature'));
+                }
+                $hmacVerified = true;
+            } elseif ($signature !== '') {
+                if ($effectiveSecret === '' || !WebhookVerifier::verifySignature($rawBody, $signature, $effectiveSecret, 300)) {
                     self::log('IPN security warning: HMAC signature verification failed.', 'warning');
                     return array('status' => 401, 'body' => array('ok' => false, 'error' => 'Invalid webhook signature'));
                 }
+                $hmacVerified = true;
             }
 
             $customId = isset($data['custom_id']) ? sanitize_text_field((string) $data['custom_id']) : '';
@@ -482,11 +768,11 @@ if (!class_exists('WC_RemesitaPay_Gateway')) {
             }
 
             // 2. Server-to-server verification before fulfilling paid/completed states (prevents forged callbacks).
-            if (in_array($status, array('paid', 'completed'), true) && $this->verify_ipn_with_api) {
+            if (in_array($status, array('paid', 'completed'), true) && ($this->verify_ipn_with_api || !$hmacVerified)) {
                 $effectiveRef = $ref !== '' ? $ref : $this->get_stored_reference($order);
 
                 if ($effectiveRef === '') {
-                    if ($this->webhook_secret === '') {
+                    if (!$hmacVerified) {
                         self::log('IPN security error: Unsigned paid callback missing reference for order #' . $order->get_id(), 'warning');
                         $order->add_order_note(__('Rejected unverified RemesitaPay IPN notification without order reference.', 'remesita-pay-for-woocommerce'));
                         $order->save();

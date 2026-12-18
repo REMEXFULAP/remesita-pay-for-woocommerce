@@ -24,7 +24,7 @@ Powered by the official `remexfulap/remesita-sdk` · WooCommerce HPOS & Checkout
 ## Key Features (v2.0.0)
 
 - **Official Zero-Dependency PHP SDK Embedded**: Works immediately from a plugin ZIP upload without Composer, using `wp_remote_request()` transport with automatic token caching, `401` refresh, and `429 Retry-After` handling.
-- **Hardened IPN Security**: Supports HMAC-SHA256 `X-Remesita-Signature` validation (`WebhookVerifier`) plus optional server-to-server order confirmation (`GET /rest/v1/operation/order/{reference}`) and amount checks before marking WooCommerce orders paid.
+- **Hardened IPN Security**: Enforces HMAC-SHA256 `X-Remesita-Signature` validation (`t=<unix_ts>,v1=<hex>`) automatically using your `API Secret` (or an optional custom `Webhook Secret Override`), plus `300s` replay protection and server-to-server order confirmation (`GET /rest/v1/operation/order/{reference}`).
 - **Modern WooCommerce Architecture**: Compatible with **High-Performance Order Storage (HPOS)** and **WooCommerce Checkout Blocks**, as well as Classic Checkout and My Account → Pay for Order.
 - **Direct Refunds**: Trigger full or partial refunds from the WooCommerce order screen via `POST /rest/v1/payment/refund`.
 - **Flexible Checkout Configuration**: Configure whether processing fees are absorbed by the merchant (`collector`) or payer (`payer`), and restrict allowed payment methods (`REMWALLET`, `ZELLE`, `SPEI`, `BIZUM`, `IBAN`, `SEIS`, `USDT`, `BITCOIN`, `PAYPAL`).
@@ -61,9 +61,10 @@ Copy the repository directory into `/wp-content/plugins/remesita-pay-for-woocomm
 1. Navigate to **WooCommerce → Settings → Payments → RemesitaPay**.
 2. Enable **RemesitaPay** and configure:
    - **Business Unit ID** (`businessUnitId`)
-   - **API Key** & **API Secret** (stored masked in WordPress admin)
-   - **Webhook Secret (HMAC-SHA256)** *(recommended)* from your Remesita Business Developer settings
-   - **IPN Endpoint Secret Token**: copy the generated callback URL shown in the settings screen if registering webhooks at the business level
+   - **API Key** & **API Secret** (stored masked with one-click visibility toggles in WordPress admin)
+   - **Webhook Secret Override (HMAC-SHA256)** *(optional)*: leave blank to verify `X-Remesita-Signature` automatically with your **API Secret**
+   - **Webhook Signature Verification**: choose `Strict HMAC-SHA256 Required` *(recommended)* or `Transition Mode`
+   - **IPN Endpoint Secret Token**: copy or regenerate the callback URL directly from the Webhook Security panel
    - **Processing Fees Assumed By**: `Merchant (collector)` or `Customer (payer)`
    - **Allowed Payment Methods**: select specific methods or leave empty to allow all enabled methods on your business
    - **Server-to-Server IPN Verification**: keep enabled so paid notifications are confirmed against Remesita API before fulfilling orders

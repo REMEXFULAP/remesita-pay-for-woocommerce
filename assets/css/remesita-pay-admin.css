@@ -1,0 +1,557 @@
+/**
+ * RemesitaPay WooCommerce Admin Settings Styles
+ * Scoped strictly inside .remesita-admin-wrap so other WP admin screens are untouched.
+ */
+
+.remesita-admin-wrap {
+    max-width: 1120px;
+    margin: 18px 0 28px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+    color: #0f172a;
+}
+
+.remesita-admin-wrap * {
+    box-sizing: border-box;
+}
+
+/* ---------- Hero Banner ---------- */
+.remesita-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    padding: 26px 28px 22px;
+    background: linear-gradient(135deg, #07131d 0%, #0d2235 58%, #0b2d3a 100%);
+    border: 1px solid rgba(41, 227, 181, 0.24);
+    box-shadow: 0 12px 30px rgba(7, 19, 29, 0.16);
+    color: #f8fafc;
+    margin-bottom: 18px;
+}
+
+.remesita-hero::after {
+    content: "";
+    position: absolute;
+    top: -80px;
+    right: -60px;
+    width: 280px;
+    height: 280px;
+    background: radial-gradient(circle, rgba(41, 227, 181, 0.22) 0%, rgba(32, 182, 224, 0.08) 45%, transparent 72%);
+    pointer-events: none;
+}
+
+.remesita-hero-top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.remesita-brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.remesita-brand-logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.remesita-brand-logo img {
+    display: block;
+    height: 30px;
+    width: auto;
+}
+
+.remesita-brand-text h2 {
+    margin: 0 0 4px;
+    padding: 0;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.remesita-version-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    background: rgba(41, 227, 181, 0.16);
+    color: #5eead4;
+    border: 1px solid rgba(41, 227, 181, 0.35);
+}
+
+.remesita-brand-text p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #cbd5e1;
+    max-width: 600px;
+}
+
+.remesita-hero-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.remesita-hero-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.remesita-hero-link:hover,
+.remesita-hero-link:focus {
+    background: rgba(41, 227, 181, 0.16);
+    border-color: rgba(41, 227, 181, 0.45);
+    color: #ffffff;
+    box-shadow: none;
+}
+
+/* ---------- Live Status Pills ---------- */
+.remesita-status-strip {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.remesita-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #e2e8f0;
+}
+
+.remesita-pill-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.remesita-pill--ok {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(52, 211, 153, 0.4);
+    color: #a7f3d0;
+}
+.remesita-pill--ok .remesita-pill-dot {
+    background: #34d399;
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+}
+
+.remesita-pill--warn {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+}
+.remesita-pill--warn .remesita-pill-dot {
+    background: #fbbf24;
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.22);
+}
+
+.remesita-pill--info {
+    background: rgba(32, 182, 224, 0.16);
+    border-color: rgba(56, 189, 248, 0.38);
+    color: #bae6fd;
+}
+.remesita-pill--info .remesita-pill-dot {
+    background: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+}
+
+.remesita-pill--muted {
+    background: rgba(148, 163, 184, 0.16);
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
+}
+.remesita-pill--muted .remesita-pill-dot {
+    background: #94a3b8;
+}
+
+/* ---------- 2-Column Operations Grid ---------- */
+.remesita-ops-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 20px;
+}
+
+@media (max-width: 960px) {
+    .remesita-ops-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.remesita-card {
+    background: #ffffff;
+    border: 1px solid #dbe2ea;
+    border-radius: 12px;
+    padding: 20px 22px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.remesita-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.remesita-card-title {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.remesita-card-subtitle {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #475569;
+}
+
+.remesita-card-badge {
+    flex-shrink: 0;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: #f0fdfa;
+    color: #0f766e;
+    border: 1px solid #99f6e4;
+}
+
+/* Checklist inside Connection Tester card */
+.remesita-checklist {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin: 14px 0 16px;
+    padding: 12px 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+@media (max-width: 560px) {
+    .remesita-checklist {
+        grid-template-columns: 1fr;
+    }
+}
+
+.remesita-check-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.remesita-check-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.remesita-check-mark--ok {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.remesita-check-mark--missing {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.remesita-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.remesita-btn-primary {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px !important;
+    height: auto !important;
+    line-height: 1.5 !important;
+    font-weight: 600 !important;
+    border-radius: 7px !important;
+    background: #0d9488 !important;
+    border-color: #0f766e !important;
+    color: #ffffff !important;
+    box-shadow: 0 1px 2px rgba(13, 148, 136, 0.2);
+}
+
+.remesita-btn-primary:hover,
+.remesita-btn-primary:focus {
+    background: #0f766e !important;
+    border-color: #115e59 !important;
+    color: #ffffff !important;
+}
+
+.remesita-btn-primary:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.remesita-btn-secondary {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px !important;
+    height: auto !important;
+    line-height: 1.5 !important;
+    font-weight: 600 !important;
+    border-radius: 7px !important;
+}
+
+.remesita-diag-result {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    border: 1px solid transparent;
+    display: none;
+}
+
+.remesita-diag-result.is-visible {
+    display: block;
+}
+
+.remesita-diag-result--loading {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #334155;
+}
+
+.remesita-diag-result--success {
+    background: #f0fdf4;
+    border-color: #86efac;
+    color: #14532d;
+}
+
+.remesita-diag-result--warning {
+    background: #fffbeb;
+    border-color: #fcd34d;
+    color: #78350f;
+}
+
+.remesita-diag-result--error {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #7f1d1d;
+}
+
+.remesita-diag-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+.remesita-diag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    font-weight: 600;
+}
+
+/* ---------- IPN Endpoint & HMAC Card ---------- */
+.remesita-url-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+.remesita-url-code {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 12px;
+    color: #0f172a;
+    background: transparent !important;
+    padding: 2px 4px !important;
+}
+
+.remesita-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 12px;
+}
+
+@media (max-width: 560px) {
+    .remesita-meta-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.remesita-meta-label {
+    display: block;
+    color: #64748b;
+    font-weight: 500;
+    margin-bottom: 2px;
+}
+
+.remesita-meta-value {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.remesita-regen-status {
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f766e;
+}
+
+/* ---------- Native WooCommerce Form Table Card ---------- */
+.remesita-settings-card {
+    background: #ffffff;
+    border: 1px solid #dbe2ea;
+    border-radius: 12px;
+    padding: 8px 24px 18px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.remesita-settings-card h3.wc-settings-sub-title {
+    margin: 24px 0 6px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-left: 4px solid #14b8a6;
+    border-radius: 0 8px 8px 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.remesita-settings-card h3.wc-settings-sub-title + p {
+    margin: 6px 0 12px;
+    padding-left: 18px;
+    color: #475569;
+    font-size: 13px;
+}
+
+.remesita-settings-card table.form-table {
+    margin-top: 4px;
+}
+
+.remesita-settings-card table.form-table th {
+    width: 240px;
+    padding: 16px 14px 16px 4px;
+    color: #1e293b;
+    font-weight: 600;
+    font-size: 13.5px;
+}
+
+.remesita-settings-card table.form-table td {
+    padding: 14px 10px;
+}
+
+.remesita-settings-card input[type="text"],
+.remesita-settings-card input[type="password"],
+.remesita-settings-card textarea,
+.remesita-settings-card select {
+    width: 100%;
+    max-width: 440px;
+    border-radius: 6px;
+    border-color: #cbd5e1;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.remesita-settings-card input[type="text"]:focus,
+.remesita-settings-card input[type="password"]:focus,
+.remesita-settings-card textarea:focus,
+.remesita-settings-card select:focus {
+    border-color: #0d9488;
+    box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.2);
+}
+
+.remesita-secret-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 440px;
+}
+
+.remesita-secret-wrap input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.remesita-secret-toggle {
+    flex-shrink: 0;
+    padding: 4px 10px !important;
+    border-radius: 6px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.6 !important;
+}

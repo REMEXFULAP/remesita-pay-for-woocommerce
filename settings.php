@@ -62,16 +62,16 @@ return array(
         'desc_tip'    => true,
     ),
     'webhook_secret' => array(
-        'title'       => __('Webhook Secret (HMAC-SHA256)', 'remesita-pay-for-woocommerce'),
+        'title'       => __('Webhook Secret Override (HMAC-SHA256)', 'remesita-pay-for-woocommerce'),
         'type'        => 'password',
-        'description' => __('Optional HMAC signing secret configured in Remesita Business to verify X-Remesita-Signature headers.', 'remesita-pay-for-woocommerce'),
+        'description' => __('Optional custom HMAC-SHA256 secret override. Leave blank to automatically verify X-Remesita-Signature using your API Secret (matches Remesita backend default).', 'remesita-pay-for-woocommerce'),
     ),
     'ipn_hash' => array(
         'title'       => __('IPN Endpoint Secret Token', 'remesita-pay-for-woocommerce'),
         'type'        => 'text',
         'description' => sprintf(
             /* translators: %s: computed IPN callback URL */
-            __('Unique token appended to your WooCommerce IPN callback URL: %s', 'remesita-pay-for-woocommerce'),
+            __('Unique token appended to your WooCommerce IPN callback URL: %s (use the Copy / Regenerate controls above).', 'remesita-pay-for-woocommerce'),
             '<code>' . esc_html($previewIpnUrl) . '</code>'
         ),
         'default'     => $defaultIpnHash,
@@ -109,8 +109,19 @@ return array(
         ),
     ),
     'security_section' => array(
-        'title' => __('Verification, Sandbox & Logging', 'remesita-pay-for-woocommerce'),
-        'type'  => 'title',
+        'title'       => __('Verification, Sandbox & Logging', 'remesita-pay-for-woocommerce'),
+        'type'        => 'title',
+        'description' => __('Configure cryptographic HMAC-SHA256 webhook verification, remote API confirmation, and environment diagnostics.', 'remesita-pay-for-woocommerce'),
+    ),
+    'hmac_mode' => array(
+        'title'       => __('Webhook Signature Verification (HMAC-SHA256)', 'remesita-pay-for-woocommerce'),
+        'type'        => 'select',
+        'default'     => 'strict',
+        'description' => __('In Strict mode, every incoming IPN must carry a valid X-Remesita-Signature header (t=<ts>,v1=<hex>) verified against your Webhook Secret override or automatically against your API Secret.', 'remesita-pay-for-woocommerce'),
+        'options'     => array(
+            'strict'            => __('Strict HMAC-SHA256 Required (Recommended)', 'remesita-pay-for-woocommerce'),
+            'verify_if_present' => __('Transition Mode (Verify signature when present + API check)', 'remesita-pay-for-woocommerce'),
+        ),
     ),
     'verify_ipn_with_api' => array(
         'title'       => __('Server-to-Server IPN Verification', 'remesita-pay-for-woocommerce'),

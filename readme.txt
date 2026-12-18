@@ -43,7 +43,7 @@ Customers can pay with Remesita Wallet (`REMWALLET`) and any enabled methods con
 Yes. Version 2.0.0 declares compatibility with both `custom_order_tables` (HPOS) and `cart_checkout_blocks`.
 
 = How are IPN webhooks secured? =
-The plugin verifies HMAC-SHA256 signatures when a Webhook Secret is configured and verifies payment status and amount server-to-server against `GET /rest/v1/operation/order/{reference}` before marking orders paid.
+The plugin verifies HMAC-SHA256 signatures (`X-Remesita-Signature`) in Strict mode (using your API Secret automatically or an optional Webhook Secret override) with a 300-second replay window, and confirms payment status and amount server-to-server against `GET /rest/v1/operation/order/{reference}` before marking orders paid.
 
 == Changelog ==
 
