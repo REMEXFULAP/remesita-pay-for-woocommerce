@@ -82,6 +82,10 @@ Copy the repository directory into `/wp-content/plugins/remesita-pay-for-woocomm
 
 ![RemesitaPay Hosted Gateway](./assets/redirect-gateway.png)
 
+### 3. WordPress Admin Settings & Live Diagnostics
+
+![RemesitaPay WordPress Admin Settings](./assets/admin-settings.png)
+
 ---
 
 ## Local Verification & Release Packaging

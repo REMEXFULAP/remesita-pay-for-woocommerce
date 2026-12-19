@@ -421,7 +421,7 @@ if (!class_exists('WC_RemesitaPay_Gateway')) {
                             </div>
                             <div>
                                 <span class="remesita-meta-label"><?php echo esc_html__('Replay Tolerance', 'remesita-pay-for-woocommerce'); ?></span>
-                                <span class="remesita-meta-value"><?php echo esc_html__('300 seconds (t=<unix_ts>,v1=<hex>)', 'remesita-pay-for-woocommerce'); ?></span>
+                                <span class="remesita-meta-value"><?php echo esc_html__('300 seconds (signed timestamp + HMAC hex)', 'remesita-pay-for-woocommerce'); ?></span>
                             </div>
                             <div>
                                 <span class="remesita-meta-label"><?php echo esc_html__('Server API Confirmation', 'remesita-pay-for-woocommerce'); ?></span>

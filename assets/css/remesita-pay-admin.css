@@ -355,6 +355,8 @@
     line-height: 1.5 !important;
     font-weight: 600 !important;
     border-radius: 7px !important;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .remesita-diag-result {

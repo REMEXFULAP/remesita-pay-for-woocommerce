@@ -82,6 +82,10 @@ Copia el contenido del plugin a `/wp-content/plugins/remesita-pay-for-woocommerc
 
 ![Pasarela Alojada RemesitaPay](./assets/redirect-gateway.png)
 
+### 3. Ajustes en WordPress Admin y Diagnóstico en Vivo
+
+![Ajustes de RemesitaPay en WordPress Admin](./assets/admin-settings.png)
+
 ---
 
 ## Pruebas Locales y Empaquetado
